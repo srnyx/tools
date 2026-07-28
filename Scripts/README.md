@@ -6,6 +6,7 @@ Just some random scripts to perform automated tasks
 - [Event Alerts Statistics](/Scripts/Event%20Alerts%20Statistics): Analyze [Event Alerts](https://eventalerts.gg)' event data
 - [Fake Discord Ping](/Scripts/Fake%20Discord%20Ping): Generate a fake ping for your [Discord](https://discord.com) server icons
 - [Image Dither](/Scripts/Image%20Dither): Dither an image using ordered dithering (with ability to use a custom color)
+- [Maki to Kiai](/Scripts/Maki%20to%20Kiai): Convert [Maki Discord bot](https://maki.gg) levels to [Kiai Discord bot](https://kiai.app) levels
 - [Optimize Photos](/Scripts/Optimize%20Photos): Optimize photos in the same directory and its subdirectories
 - [Remove EXIF Data](/Scripts/Remove%20EXIF%20Data): Remove EXIF data from all images in the same directory and its subdirectories
 - [Remove Taskbar from Clips](/Scripts/Remove%20Taskbar%20from%20Clips): Remove the taskbar from clips of screen recordings (specifically from [SteelSeries GG](https://steelseries.com/gg) Moments)
