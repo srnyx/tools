@@ -32,6 +32,9 @@ on:
       CURSEFORGE_TOKEN:
         required: false
         description: CurseForge token (if platform-publishing)
+      HANGAR_TOKEN:
+        required: false
+        description: Hangar token (if platform-publishing)
 
 permissions:
   contents: write
@@ -70,6 +73,7 @@ jobs:
         env:
           MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
           CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+          HANGAR_TOKEN: ${{ secrets.HANGAR_TOKEN }}
           
       - name: Upload to action
         uses: actions/upload-artifact@v7
