@@ -25,6 +25,11 @@ on:
         required: false
         default: build publishMods
         description: The task to run to build the project
+      upload-to-action:
+        type: boolean
+        required: false
+        default: true
+        description: Whether to upload the build artifacts to the GitHub Actions run
     secrets:
       MODRINTH_TOKEN:
         required: false
@@ -81,21 +86,26 @@ jobs:
         with:
           name: ${{ steps.context.outputs.artifact-name }}
           path: ${{ inputs.path }}
+
+      - name: Publish (GitHub release) (inline)
+        uses: srnyx/tools/.github/actions/publish@main
+        if: success() && !inputs['upload-to-action']
+        with:
+          path: ${{ steps.context.outputs.path }}
           
   publish:
     name: Publish (GitHub release)
     needs: build
     runs-on: ubuntu-latest
-    if: needs.build.result == 'success' && github.ref_type == 'tag'
+    if: needs.build.result == 'success' && inputs['upload-to-action'] && github.ref_type == 'tag'
     steps:
       - name: Download build artifact
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8.0.1
         with:
           name: ${{ needs.build.outputs.artifact-name }}
           path: ./artifacts
 
       - name: Upload to GitHub release
-        uses: softprops/action-gh-release@v3
-        if: github.ref_type == 'tag'
+        uses: srnyx/tools/.github/actions/publish_release_ptero@main
         with:
-          files: ./artifacts/*
+          path: ./artifacts/*

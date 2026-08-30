@@ -1,0 +1,43 @@
+name: Publish release + Pterodactyl
+description: Uploads files to a GitHub release (on tag) and/or a Pterodactyl server
+
+inputs:
+  path:
+    required: true
+    description: Glob path to the files to publish
+  pterodactyl-panel:
+    required: false
+    default: "https://panel.venox.network"
+  pterodactyl-server:
+    required: false
+    default: ""
+  pterodactyl-target:
+    required: false
+    default: "./update/Application.jar"
+  pterodactyl-restart:
+    required: false
+    default: "false"
+  pterodactyl-token:
+    required: false
+    default: ""
+    description: Pterodactyl API token
+
+runs:
+  using: composite
+  steps:
+    - name: Upload to GitHub release
+      uses: softprops/action-gh-release@v3
+      if: github.ref_type == 'tag'
+      with:
+        files: ${{ inputs.path }}
+
+    - name: Upload to Pterodactyl server
+      uses: rexlmanu/pterodactyl-upload-action@v2.4
+      if: ${{ inputs['pterodactyl-token'] && inputs['pterodactyl-server'] }}
+      with:
+        api-key: ${{ inputs['pterodactyl-token'] }}
+        panel-host: ${{ inputs['pterodactyl-panel'] }}
+        server-id: ${{ inputs['pterodactyl-server'] }}
+        source: ${{ inputs.path }}
+        target: ${{ inputs['pterodactyl-target'] }}
+        restart: ${{ inputs['pterodactyl-restart'] }}

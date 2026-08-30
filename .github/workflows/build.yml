@@ -30,6 +30,11 @@ on:
         required: false
         default: __default__
         description: The task to run to build the project
+      upload-to-action:
+        type: boolean
+        required: false
+        default: true
+        description: Whether to upload the build artifacts to the GitHub Actions run
       pterodactyl-panel:
         type: string
         required: false
@@ -170,16 +175,27 @@ jobs:
           
       - name: Upload to action
         uses: actions/upload-artifact@v7
-        if: success()
+        if: success() && inputs['upload-to-action']
         with:
           name: ${{ steps.context.outputs.artifact-name }}
           path: ${{ steps.context.outputs.path }}
+
+      - name: Publish (GitHub release + Pterodactyl) (inline)
+        uses: srnyx/tools/.github/actions/publish@main
+        if: success() && !inputs['upload-to-action']
+        with:
+          path: ${{ steps.context.outputs.path }}
+          pterodactyl-panel: ${{ inputs['pterodactyl-panel'] }}
+          pterodactyl-server: ${{ inputs['pterodactyl-server'] }}
+          pterodactyl-target: ${{ inputs['pterodactyl-target'] }}
+          pterodactyl-restart: ${{ inputs['pterodactyl-restart'] }}
+          pterodactyl-token: ${{ secrets.PTERODACTYL_TOKEN }}
           
   publish:
     name: Publish (GitHub release + Pterodactyl)
     needs: build
     runs-on: ubuntu-latest
-    if: needs.build.result == 'success' && (github.ref_type == 'tag' || inputs['pterodactyl-server'] != '')
+    if: needs.build.result == 'success' && inputs['upload-to-action'] && (github.ref_type == 'tag' || inputs['pterodactyl-server'] != '')
     steps:
       - name: Download build artifact
         uses: actions/download-artifact@v8.0.1
@@ -187,21 +203,12 @@ jobs:
           name: ${{ needs.build.outputs.artifact-name }}
           path: ./artifacts
 
-      - name: Upload to GitHub release
-        uses: softprops/action-gh-release@v3
-        if: github.ref_type == 'tag'
+      - name: Publish (GitHub release + Pterodactyl)
+        uses: srnyx/tools/.github/actions/publish_release_ptero@main
         with:
-          files: ./artifacts/*
-      
-      - name: Upload to Pterodactyl server
-        uses: rexlmanu/pterodactyl-upload-action@v2.4
-        if: ${{ env.PTERODACTYL_TOKEN && inputs['pterodactyl-server'] }}
-        with:
-          api-key: ${{ env.PTERODACTYL_TOKEN }}
-          panel-host: ${{ inputs['pterodactyl-panel'] }}
-          server-id: ${{ inputs['pterodactyl-server'] }}
-          source: ./artifacts/*
-          target: ${{ inputs['pterodactyl-target'] }}
-          restart: ${{ inputs['pterodactyl-restart'] }}
-        env:
-          PTERODACTYL_TOKEN: ${{ secrets.PTERODACTYL_TOKEN }}
+          path: ./artifacts/*
+          pterodactyl-panel: ${{ inputs['pterodactyl-panel'] }}
+          pterodactyl-server: ${{ inputs['pterodactyl-server'] }}
+          pterodactyl-target: ${{ inputs['pterodactyl-target'] }}
+          pterodactyl-restart: ${{ inputs['pterodactyl-restart'] }}
+          pterodactyl-token: ${{ secrets.PTERODACTYL_TOKEN }}
