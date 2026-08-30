@@ -201,7 +201,7 @@ jobs:
           path: ${{ steps.context.outputs.path }}
 
       - name: Publish (GitHub release + Pterodactyl) (inline)
-        uses: srnyx/tools/.github/actions/publish@main
+        uses: srnyx/tools/.github/actions/publish_release_ptero@main
         if: success() && !inputs['upload-to-action']
         with:
           path: ${{ steps.context.outputs.path }}
