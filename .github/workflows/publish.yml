@@ -82,6 +82,7 @@ jobs:
           MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
           CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
           HANGAR_TOKEN: ${{ secrets.HANGAR_TOKEN }}
+          PUBLISHING_PROJECT_DATA_TOKEN: ${{ secrets.PUBLISHING_PROJECT_DATA_TOKEN }}
           
       - name: Upload to action
         uses: actions/upload-artifact@v7
