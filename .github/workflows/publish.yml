@@ -40,6 +40,9 @@ on:
       HANGAR_TOKEN:
         required: false
         description: Hangar token (if platform-publishing)
+      PUBLISHING_PROJECT_DATA_TOKEN:
+        required: false
+        description: Project data token (if project-data-publishing)
 
 permissions:
   contents: write
