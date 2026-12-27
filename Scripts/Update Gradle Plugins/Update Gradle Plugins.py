@@ -1,8 +1,10 @@
-# Script used to update Gradle dependencies (Gradle Galaxy and Shadow) in all projects that use them
+# Update Gradle plugins in all projects that use them
 
+import json
 import os
 import re
-import json
+from urllib.request import urlopen
+from xml.etree import ElementTree
 
 # Colors
 HEADER = '\033[95m'
@@ -17,11 +19,52 @@ with open("config.json", "r") as file:
     config = json.load(file)
     parent_folder_path = config["parent_folder_path"]
     excluded_categories = config["excluded_categories"]
-    versions = config["versions"]
-    version_gradle_galaxy = versions["gradle_galaxy"]
-    version_shadow = versions["shadow"]
+    versions = config.get("versions", {})
+
+plugins = {
+    "xyz.srnyx.gradle-galaxy": versions.get("gradle_galaxy"),
+    "com.gradleup.shadow": versions.get("shadow"),
+}
+for plugin_id in config.get("extra_plugins", []):
+    plugins.setdefault(plugin_id, versions.get(plugin_id))
+
+# Match comments and raw strings first so examples inside them stay untouched.
+plugin_pattern = re.compile(
+    r'//[^\r\n]*|/\*.*?\*/|""".*?"""|'
+    r'\bid\("([\w.-]+)"\)([ \t]+version[ \t]+)"(\d+\.\d+[\w.-]*(?:\+[\w.-]+)?)"',
+    re.DOTALL,
+)
+
+
+def latest_version(plugin_id):
+    path = plugin_id.replace(".", "/")
+    url = f"https://plugins.gradle.org/m2/{path}/{plugin_id}.gradle.plugin/maven-metadata.xml"
+    try:
+        with urlopen(url, timeout=10) as response:
+            version = ElementTree.parse(response).findtext("versioning/release", "").strip()
+    except (OSError, ElementTree.ParseError) as error:
+        raise SystemExit(f"Failed to fetch the latest version of {plugin_id}: {error}") from error
+
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.+-]*", version):
+        raise SystemExit(f"No valid release found for {plugin_id}")
+    return version
+
+
+def update_plugin(match):
+    plugin_id, spacing, version = match.groups()
+    if plugin_id in ("com.github.johnrengelman.shadow", "io.github.goooler.shadow"):
+        plugin_id = "com.gradleup.shadow"
+    if plugin_id not in plugins or version.endswith("-SNAPSHOT"):
+        return match.group()
+
+    # Resolve each unpinned plugin once, only if a project uses it.
+    if plugins[plugin_id] is None:
+        plugins[plugin_id] = latest_version(plugin_id)
+    return f'id("{plugin_id}"){spacing}"{plugins[plugin_id]}"'
+
 
 # Iterate over all categories and projects
+updates = {}
 print(f"{HEADER}Starting to update Gradle plugins for all projects{RESET}")
 with os.scandir(parent_folder_path) as categories:
     for category in categories:
@@ -52,37 +95,17 @@ with os.scandir(parent_folder_path) as categories:
                 print(f"{BLUE}{log_name}{RESET} Found build.gradle.kts")
 
                 # Read
-                with open(file_path, "r") as file:
+                with open(file_path, "r", encoding="utf-8", newline="") as file:
                     content = file.read()
 
-                # Update Gradle Galaxy
-                has_gradle_galaxy = 'id("xyz.srnyx.gradle-galaxy")' in content
-                if has_gradle_galaxy:
-                    print(f"{BLUE}{log_name}{RESET} Updating Gradle Galaxy")
-                    content = re.sub(r'id\("xyz\.srnyx\.gradle-galaxy"\) version "\d+\.\d+\.\d+"', f'id("xyz.srnyx.gradle-galaxy") version "{version_gradle_galaxy}"', content)
+                updated = plugin_pattern.sub(update_plugin, content)
+                if updated != content:
+                    updates[file_path] = updated
 
-                # Update Shadow
-                has_johnrengelman_shadow = 'id("com.github.johnrengelman.shadow")' in content
-                has_goooler_shadow = 'id("io.github.goooler.shadow")' in content
-                has_shadow = has_johnrengelman_shadow or has_goooler_shadow or 'id("com.gradleup.shadow")' in content
-                if has_shadow:
-                    if has_johnrengelman_shadow:
-                        print(f"{BLUE}{log_name}{RESET} Updating Shadow (johnrengelman)")
-                        pattern = r'id\("com\.github\.johnrengelman\.shadow"\) version "\d+\.\d+\.\d+"'
-                    elif has_goooler_shadow:
-                        print(f"{BLUE}{log_name}{RESET} Updating Shadow (goooler)")
-                        pattern = r'id\("io\.github\.goooler\.shadow"\) version "\d+\.\d+\.\d+"'
-                    else:
-                        print(f"{BLUE}{log_name}{RESET} Updating Shadow")
-                        pattern = r'id\("com\.gradleup\.shadow"\) version "\d+\.\d+\.\d+"'
-
-                    content = re.sub(pattern, f'id("com.gradleup.shadow") version "{version_shadow}"', content)
-
-                # Write
-                if has_gradle_galaxy or has_shadow:
-                    with open(file_path, "w") as file:
-                        file.write(content)
-
-                    print(f"{GREEN}{log_name}{RESET} Successfully updated Gradle plugins")
+# Wait until all version lookups succeed before changing any files.
+for file_path, content in updates.items():
+    with open(file_path, "w", encoding="utf-8", newline="") as file:
+        file.write(content)
+    print(f"{GREEN}{file_path}{RESET} Successfully updated Gradle plugins")
 
 print(f"{HEADER}Finished updating Gradle plugins for all projects{RESET}")
